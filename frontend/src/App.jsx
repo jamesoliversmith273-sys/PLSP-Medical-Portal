@@ -272,12 +272,19 @@ const MedPanel=({student,onBack,onSaved,user})=>{
 
 /* ══════════════════════ STUDENT SCREENS ══════════════════════════════════ */
 const StuLogin=({onLogin,onRegister})=>{
-  const [f,setF]=useState({email:"student@plsp.edu.ph",pw:"student123"});
+  const [f,setF]=useState({email:"",pw:""});
   const [err,setErr]=useState("");const [loading,setLoading]=useState(false);
-  const go=async()=>{setLoading(true);setErr("");try{const u=await api.login(f.email,f.pw);onLogin(u);}catch(e){setErr(e.message);}finally{setLoading(false);}};
+  const validate=()=>{
+    if(!f.email)return "Email is required.";
+    if(!/^[^\s@]+@plsp\.edu\.ph$/.test(f.email))return "Email must use the @plsp.edu.ph domain.";
+    if(!f.pw)return "Password is required.";
+    return null;
+  };
+  const go=async()=>{const e=validate();if(e){setErr(e);return;}setLoading(true);setErr("");try{const u=await api.login(f.email,f.pw);onLogin(u);}catch(e){setErr(e.message);}finally{setLoading(false);}};
   return(<LBG><LCard title="Welcome!" subtitle="Medical Record Management System">
     {err&&<Alrt text={err} onClose={()=>setErr("")}/>}
-    <LInp placeholder="Enter your email…" icon="✉" value={f.email} onChange={e=>setF(p=>({...p,email:e.target.value}))}/>
+    <LInp placeholder="e.g. 2024-00001@plsp.edu.ph" icon="✉" value={f.email} onChange={e=>setF(p=>({...p,email:e.target.value}))}/>
+    <p style={{fontSize:10,color:"#6c757d",marginTop:-8,marginBottom:10,paddingLeft:4}}>Must use @plsp.edu.ph domain</p>
     <LInp placeholder="Enter your password…" icon="🔒" type="password" value={f.pw} onChange={e=>setF(p=>({...p,pw:e.target.value}))}/>
     <PBtn onClick={go} loading={loading} full>Login</PBtn>
     <div style={{display:"flex",justifyContent:"space-between",marginTop:14}}>
@@ -291,9 +298,12 @@ const StuRegister=({onBack})=>{
   const [f,setF]=useState({no:"",email:"",pw:"",cpw:"",agree:false});
   const [err,setErr]=useState("");const [ok,setOk]=useState(false);const [loading,setLoading]=useState(false);
   const go=async()=>{
-    if(!f.agree){setErr("Please agree to Terms and Conditions.");return;}
+    if(!f.no){setErr("Student number is required.");return;}
+    if(!f.email){setErr("Email is required.");return;}
+    if(!/^[^\s@]+@plsp\.edu\.ph$/.test(f.email)){setErr("Email must use the @plsp.edu.ph domain (e.g. 2024-00001@plsp.edu.ph).");return;}
+    if(!f.pw||f.pw.length<6){setErr("Password must be at least 6 characters.");return;}
     if(f.pw!==f.cpw){setErr("Passwords do not match.");return;}
-    if(!f.no||!f.email||!f.pw){setErr("All fields are required.");return;}
+    if(!f.agree){setErr("Please agree to Terms and Conditions.");return;}
     setLoading(true);setErr("");
     try{await api.register(f.no,f.email,f.pw);setOk(true);setTimeout(onBack,1800);}
     catch(e){setErr(e.message);}finally{setLoading(false);}
@@ -302,8 +312,8 @@ const StuRegister=({onBack})=>{
     {err&&<Alrt text={err} onClose={()=>setErr("")}/>}
     {ok&&<Alrt text="Account created! Redirecting to login…" type="success"/>}
     <LInp placeholder="Student No. (e.g. 2024-00001)" icon="🎓" value={f.no} onChange={e=>setF(p=>({...p,no:e.target.value}))}/>
-    <LInp placeholder="Email address" icon="✉" value={f.email} onChange={e=>setF(p=>({...p,email:e.target.value}))}/>
-    <LInp placeholder="Password" icon="🔒" type="password" value={f.pw} onChange={e=>setF(p=>({...p,pw:e.target.value}))}/>
+    <LInp placeholder="e.g. 2024-00001@plsp.edu.ph" icon="✉" value={f.email} onChange={e=>setF(p=>({...p,email:e.target.value}))}/>
+    <p style={{fontSize:10,color:"#6c757d",marginTop:-8,marginBottom:10,paddingLeft:4}}>Must use @plsp.edu.ph domain</p>    <LInp placeholder="Password" icon="🔒" type="password" value={f.pw} onChange={e=>setF(p=>({...p,pw:e.target.value}))}/>
     <LInp placeholder="Confirm password" icon="🔒" type="password" value={f.cpw} onChange={e=>setF(p=>({...p,cpw:e.target.value}))}/>
     <label style={{display:"flex",alignItems:"center",gap:8,fontSize:12,marginBottom:14,cursor:"pointer"}}>
       <input type="checkbox" checked={f.agree} onChange={e=>setF(p=>({...p,agree:e.target.checked}))}/>
@@ -322,6 +332,9 @@ const StuForm=({user,onSubmit,onCancel})=>{
   const courses=DEPTS[f.dept]||[];
   const go=async()=>{
     if(!f.consent){setErr("Please certify the information.");return;}
+    if(!f.name||!f.dept||!f.course||!f.year||!f.gender||!f.address){setErr("Please fill in all required fields.");return;}
+    if(f.contact&&!/^(\+63|0)[0-9]{9,10}$/.test(f.contact.replace(/\s/g,""))){setErr("Contact number must be a valid PH number (e.g. +63 912 345 6789 or 09123456789).");return;}
+    if(f.ecNumber&&!/^(\+63|0)[0-9]{9,10}$/.test(f.ecNumber.replace(/\s/g,""))){setErr("Emergency contact number must be a valid PH number.");return;}
     setSaving(true);setErr("");
     try{await api.submitForm(f);onSubmit();}catch(e){setErr(e.message);}finally{setSaving(false);}
   };
@@ -337,7 +350,10 @@ const StuForm=({user,onSubmit,onCancel})=>{
         <Row><FW label="Full Name"><input style={iSx} placeholder="Your complete name" value={f.name} onChange={e=>setF(p=>({...p,name:e.target.value}))}/></FW>
              <FW label="Date of Birth"><input type="date" style={iSx} value={f.dob} onChange={e=>setF(p=>({...p,dob:e.target.value}))}/></FW></Row>
         <Row><FW label="Gender"><select style={iSx} value={f.gender} onChange={e=>setF(p=>({...p,gender:e.target.value}))}><option value="">Select Gender</option><option>Male</option><option>Female</option><option>Other</option></select></FW>
-             <FW label="Contact Number"><input style={iSx} placeholder="+63 900 000 0000" value={f.contact} onChange={e=>setF(p=>({...p,contact:e.target.value}))}/></FW></Row>
+             <FW label="Contact Number">
+               <input style={iSx} placeholder="+63 912 345 6789 or 09123456789" value={f.contact} onChange={e=>setF(p=>({...p,contact:e.target.value}))}/>
+               <p style={{fontSize:10,color:"#6c757d",marginTop:3}}>Philippine number format (+63 or 09...)</p>
+             </FW></Row>
         <Row mb={18}><FW label="Address"><input style={iSx} placeholder="Complete address" value={f.address} onChange={e=>setF(p=>({...p,address:e.target.value}))}/></FW></Row>
         <Row><FW label="Department"><select style={iSx} value={f.dept} onChange={e=>setF(p=>({...p,dept:e.target.value,course:""}))}>
           <option value="">Select Department</option>{Object.keys(DEPTS).map(d=><option key={d}>{d}</option>)}</select></FW>
@@ -348,7 +364,10 @@ const StuForm=({user,onSubmit,onCancel})=>{
         <div style={{fontWeight:700,fontSize:13,color:"#2d8a4e",marginBottom:12}}>📞 Emergency Contact</div>
         <Row mb={22}>
           <FW label="Contact Name"><input style={iSx} placeholder="Emergency contact name" value={f.ecName} onChange={e=>setF(p=>({...p,ecName:e.target.value}))}/></FW>
-          <FW label="Contact Number"><input style={iSx} placeholder="+63 900 000 0000" value={f.ecNumber} onChange={e=>setF(p=>({...p,ecNumber:e.target.value}))}/></FW>
+          <FW label="Contact Number">
+            <input style={iSx} placeholder="+63 912 345 6789 or 09123456789" value={f.ecNumber} onChange={e=>setF(p=>({...p,ecNumber:e.target.value}))}/>
+            <p style={{fontSize:10,color:"#6c757d",marginTop:3}}>Philippine number format (+63 or 09...)</p>
+          </FW>
         </Row>
         <label style={{display:"flex",gap:10,alignItems:"flex-start",background:"#f4fff7",border:"1px solid #c3e6cb",borderRadius:10,padding:"14px",marginBottom:22,cursor:"pointer",fontSize:12,lineHeight:1.6}}>
           <input type="checkbox" style={{marginTop:2,flexShrink:0}} checked={f.consent} onChange={e=>setF(p=>({...p,consent:e.target.checked}))}/>
@@ -499,8 +518,12 @@ const AdminDash=({user,onLogout})=>{
                   <div style={{fontWeight:700,marginBottom:12}}>Add New Doctor</div>
                   <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
                     <input placeholder="Full Name" value={newDoc.name} onChange={e=>setNewDoc(p=>({...p,name:e.target.value}))} style={{flex:1,minWidth:140,padding:"7px 10px",border:"1px solid #dee2e6",borderRadius:6,fontSize:13}}/>
-                    <input placeholder="Email" value={newDoc.email} onChange={e=>setNewDoc(p=>({...p,email:e.target.value}))} style={{flex:1,minWidth:140,padding:"7px 10px",border:"1px solid #dee2e6",borderRadius:6,fontSize:13}}/>
-                    <Btn onClick={async()=>{if(!newDoc.name||!newDoc.email){flash("Name and email required","error");return;}try{await api.addDoctor(newDoc);setNewDoc({name:"",email:""});setShowAdd(false);load();flash("Doctor added! Default password: doctor123");}catch(e){flash(e.message,"error");}}} v="green">Add</Btn>
+                    <input placeholder="e.g. dr.name@plsp.edu.ph" value={newDoc.email} onChange={e=>setNewDoc(p=>({...p,email:e.target.value}))} style={{flex:1,minWidth:160,padding:"7px 10px",border:"1px solid #dee2e6",borderRadius:6,fontSize:13}}/>
+                    <Btn onClick={async()=>{
+                      if(!newDoc.name||!newDoc.email){flash("Name and email required","error");return;}
+                      if(!/^[^\s@]+@plsp\.edu\.ph$/.test(newDoc.email)){flash("Doctor email must use the @plsp.edu.ph domain","error");return;}
+                      try{await api.addDoctor(newDoc);setNewDoc({name:"",email:""});setShowAdd(false);load();flash("Doctor added successfully.");}catch(e){flash(e.message,"error");}
+                    }} v="green">Add</Btn>
                     <Btn onClick={()=>setShowAdd(false)} v="outline">Cancel</Btn>
                   </div>
                 </div>}
@@ -564,21 +587,26 @@ const RoleSelect=({onSelect})=>(
           </button>
         ))}
       </div>
-      <p style={{marginTop:30,fontSize:11,opacity:.45,lineHeight:1.8}}>
-        student@plsp.edu.ph / student123<br/>
-        doctor@plsp.edu.ph / doctor123<br/>
-        admin@plsp.edu.ph / admin123
+      <p style={{marginTop:30,fontSize:11,opacity:.5,lineHeight:1.8}}>
+        Pamantasan ng Lungsod ng San Pablo<br/>Medical Record Management System
       </p>
     </div>
   </LBG>
 );
 
-const GenLogin=({defaultEmail,defaultPw,expectedRole,onLogin})=>{
-  const [f,setF]=useState({email:defaultEmail,pw:defaultPw});const [err,setErr]=useState("");const [loading,setLoading]=useState(false);
-  const go=async()=>{setLoading(true);setErr("");try{const u=await api.login(f.email,f.pw);if(u.role!==expectedRole)throw new Error("Wrong role for this portal.");onLogin(u);}catch(e){setErr(e.message);}finally{setLoading(false);} };
+const GenLogin=({expectedRole,onLogin})=>{
+  const [f,setF]=useState({email:"",pw:""});const [err,setErr]=useState("");const [loading,setLoading]=useState(false);
+  const validate=()=>{
+    if(!f.email)return "Email is required.";
+    if(!/^[^\s@]+@plsp\.edu\.ph$/.test(f.email))return "Email must use the @plsp.edu.ph domain.";
+    if(!f.pw)return "Password is required.";
+    return null;
+  };
+  const go=async()=>{const e=validate();if(e){setErr(e);return;}setLoading(true);setErr("");try{const u=await api.login(f.email,f.pw);if(u.role!==expectedRole)throw new Error("Wrong role for this portal.");onLogin(u);}catch(e){setErr(e.message);}finally{setLoading(false);} };
   return(<LBG><LCard title="Welcome!" subtitle="Medical Record Management System">
     {err&&<Alrt text={err} onClose={()=>setErr("")}/>}
-    <LInp placeholder="Enter your email…" icon="✉" value={f.email} onChange={e=>setF(p=>({...p,email:e.target.value}))}/>
+    <LInp placeholder="e.g. name@plsp.edu.ph" icon="✉" value={f.email} onChange={e=>setF(p=>({...p,email:e.target.value}))}/>
+    <p style={{fontSize:10,color:"#6c757d",marginTop:-8,marginBottom:10,paddingLeft:4}}>Must use @plsp.edu.ph domain</p>
     <LInp placeholder="Enter your password…" icon="🔒" type="password" value={f.pw} onChange={e=>setF(p=>({...p,pw:e.target.value}))}/>
     <PBtn onClick={go} loading={loading} full>Login</PBtn>
     <div style={{textAlign:"center",marginTop:14}}><button style={{fontSize:11,color:"#2d8a4e",background:"none",border:"none",cursor:"pointer"}}>Forgot Password?</button></div>
@@ -605,9 +633,9 @@ export default function App(){
     {screen==="stuReg"   &&<StuRegister onBack={()=>setScreen("stuLogin")}/>}
     {screen==="stuForm"  &&user&&<StuForm user={user} onSubmit={()=>setScreen("stuDash")} onCancel={()=>{api.logout();setUser(null);setScreen("role");}}/>}
     {screen==="stuDash"  &&user&&<StuDash user={user} onLogout={logout}/>}
-    {screen==="docLogin" &&<GenLogin defaultEmail="doctor@plsp.edu.ph" defaultPw="doctor123" expectedRole="doctor" onLogin={login("doctor")}/>}
+    {screen==="docLogin" &&<GenLogin expectedRole="doctor" onLogin={login("doctor")}/>}
     {screen==="docDash"  &&user&&<DocDash user={user} onLogout={logout}/>}
-    {screen==="adminLogin"&&<GenLogin defaultEmail="admin@plsp.edu.ph" defaultPw="admin123" expectedRole="admin" onLogin={login("admin")}/>}
+    {screen==="adminLogin"&&<GenLogin expectedRole="admin" onLogin={login("admin")}/>}
     {screen==="adminDash"&&user&&<AdminDash user={user} onLogout={logout}/>}
   </>);
 }
