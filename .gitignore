@@ -1,0 +1,14 @@
+# Go
+backend/plsp-med-server
+backend/*.exe
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Environment (don't commit real passwords)
+# backend/.env   ← uncomment in production
+
+# OS
+.DS_Store
+Thumbs.db
